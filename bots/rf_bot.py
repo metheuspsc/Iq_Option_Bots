@@ -1,4 +1,3 @@
-import streamlit as st
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score
@@ -47,17 +46,14 @@ class RandomForestBot(TradingBot):
 
         return today, x_cols, y_cols, x_train, x_test, y_train, y_test
 
-    @staticmethod
-    def rf_metrics(model, y_test, y_pred, x_cols):
+    def rf_metrics(self, model, y_test, y_pred, x_cols):
         accuracy = accuracy_score(y_test, y_pred, normalize=True) * 100.0
-
-        st.info(f"Assertividade (%): {accuracy}")
+        self.log(f"Assertividade (%): {accuracy:.2f}")
 
         feature_imp = pd.Series(
             model.feature_importances_, index=x_cols.columns
         ).sort_values(ascending=False)
-
-        print(feature_imp)
+        self.log(f"Feature importances: {feature_imp.to_dict()}")
 
     def predict_rf(self, df):
         rand_frst_clf = RandomForestClassifier(
@@ -67,18 +63,15 @@ class RandomForestBot(TradingBot):
         today, x_cols, y_cols, x_train, x_test, y_train, y_test = self.model_params(df)
 
         rand_frst_clf.fit(x_train, y_train)
-
         y_pred = rand_frst_clf.predict(x_test)
-
         accuracy = accuracy_score(y_test, y_pred, normalize=True) * 100.0
+        prob = rand_frst_clf.predict_proba(today)[0]
 
-        next = rand_frst_clf.predict_proba(today)[0]
-
-        st.info(
-            f"Assertividade (%): {accuracy} Previsão (%): Baixa :{next[0]}, Alta :{next[1]}"
+        self.log(
+            f"Assertividade (%): {accuracy:.2f} | Baixa: {prob[0]:.2f}, Alta: {prob[1]:.2f}"
         )
 
-        return "put" if next[0] > next[1] else "call"
+        return "put" if prob[0] > prob[1] else "call"
 
     @staticmethod
     def get_random_grid():
