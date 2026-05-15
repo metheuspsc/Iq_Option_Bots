@@ -1,4 +1,5 @@
-from datetime import time
+import time
+from typing import Optional
 
 import pandas as pd
 from iqoptionapi.stable_api import IQ_Option
@@ -9,26 +10,30 @@ from exchanges.exchange import Exchange
 class IQOptionExchange(Exchange):
     @property
     def api(self) -> IQ_Option:
-        api = IQ_Option(self.username, self.password)
-        api.connect()
-        api.change_balance("PRACTICE")
-        return api
+        cached: Optional[IQ_Option] = getattr(self, "_api", None)
+        if cached is None:
+            client = IQ_Option(self.username, self.password)
+            ok, reason = client.connect()
+            if not ok:
+                raise ConnectionError(f"IQ Option login failed: {reason}")
+            client.change_balance(self.account_type)
+            self._api = client
+            cached = client
+        return cached
 
-    def retry(self):
-        while True:
-            if not self.api.check_connect():
-                print("Erro ao conectar")
-                self.api.connect()
-            else:
-                print("Conectado com Sucesso")
-                break
-            time.sleep(3)
+    def ensure_connected(self, max_attempts: int = 5, delay: float = 3.0) -> bool:
+        for _ in range(max_attempts):
+            if self.api.check_connect():
+                return True
+            self.api.connect()
+            time.sleep(delay)
+        return False
 
     @property
     def balance(self) -> float:
         return self.api.get_balance()
 
-    def candles_to_df(self, pair):
+    def candles_to_df(self, pair) -> pd.DataFrame:
         timestamp = self.api.get_server_timestamp()
         velas = []
 
